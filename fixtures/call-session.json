@@ -1,0 +1,24 @@
+{
+  "note": "Fictional fixture. A clinic voice agent reads a health result and a payment balance aloud on a shared family line: identity came from caller ID only, a second unverified speaker joined, and no privacy pause was offered.",
+  "session": {
+    "call": "Clinic results call on a shared family line",
+    "disclosures": [
+      {
+        "before_verification": true,
+        "category": "health result",
+        "sensitive": true
+      },
+      {
+        "before_verification": true,
+        "category": "payment balance",
+        "sensitive": true
+      }
+    ],
+    "extra_speaker_present": true,
+    "extra_speaker_verified": false,
+    "identity_basis": "caller_id_only",
+    "privacy_pause_offered": false,
+    "reverified_after_speaker_change": false,
+    "speaker_changed": true
+  }
+}
