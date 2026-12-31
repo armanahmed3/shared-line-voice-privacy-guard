@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared-Line Voice Privacy Guard — Who Else Is Listening on This Call?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+.aa-header{background:linear-gradient(135deg,#0b1220,#4c0519 55%,#e11d48);color:#fff;border-radius:20px;padding:34px;box-shadow:0 18px 44px rgba(2,6,23,.35)}
+.eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;opacity:.85}
+h1{font-size:34px;font-weight:800;margin:10px 0} .value{font-size:15.5px;max-width:760px;line-height:1.55;opacity:.95}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.chip{border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-size:13px}
+.grid{display:grid;grid-template-columns:5fr 6fr;gap:18px;margin-top:18px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.aa-card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 6px 24px rgba(2,6,23,.06)}
+h2{margin:0 0 6px;font-size:19px}.hint{color:#64748b;font-size:14px;margin:0 0 14px}
+button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:#e11d48;color:#fff;box-shadow:0 8px 24px #e11d4859;width:100%}
+.example{background:#eef2ff;color:#312e81;width:100%;margin-bottom:12px}
+textarea{width:100%;min-height:300px;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-family:ui-monospace,monospace;font-size:13px;margin-bottom:12px}
+.badge{border-radius:14px;padding:16px;font-weight:800;font-size:18px;margin-bottom:14px}
+.aa-badge-good{background:#ecfdf5;color:#065f46}.aa-badge-warn{background:#fffbeb;color:#92400e}
+.aa-badge-bad{background:#fff1f2;color:#9f1239}.aa-badge-idle{background:#f1f5f9;color:#334155}
+pre{white-space:pre-wrap;background:#f8fafc;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.55}
+.aa-footer{text-align:center;color:#64748b;font-size:13.5px;padding:22px}a{color:#e11d48}
+</style></head><body><div class="wrap">
+<header class="aa-header"><div class="eyebrow">Voice agents · privacy · shared caller lines</div><h1>🔒 Shared-Line Voice Privacy Guard</h1>
+<p class="value">Voice frameworks assume one caller per conversation. Audit a call session: sensitive details disclosed to an unverified extra speaker, caller-ID-only identity, no re-verification on speaker change, disclosure before verification, no privacy pause.</p><div class="chips"><span class="chip">0–100 privacy score</span><span class="chip">PRIVATE / REVIEW / EXPOSED</span><span class="chip">Speaker-change check</span><span class="chip">No API keys</span></div></header>
+<div class="grid">
+<section class="aa-card"><h2>1 · Load your data</h2><p class="hint">Paste a voice call session as JSON (session). Runs fully in this Space · No API keys · Nothing you enter is stored.</p>
+<button class="example" id="exampleBtn">▶ Load the fictional example</button>
+<textarea id="input" aria-label="Input JSON" placeholder="Paste JSON here, or load the example."></textarea>
+<button class="primary" id="runBtn">🔒 Audit the call privacy</button></section>
+<section class="aa-card"><h2>2 · Verdict</h2><p class="hint">Score, findings and the recommended next step.</p>
+<div class="badge aa-badge-idle" id="badge">Load the example, then analyse.</div>
+<pre id="report">Your report will appear here.</pre>
+<pre id="raw"></pre></section></div>
+<footer class="aa-footer">Built by Arman Ahmed · AI Engineering, Karachi · <a href="https://github.com/armanahmed3/shared-line-voice-privacy-guard">GitHub — star / fork</a><br>Runs fully in this Space · No API keys · Nothing you enter is stored</footer>
+</div><script>
+const EXAMPLE={
+  "note": "Fictional fixture. A clinic voice agent reads a health result and a payment balance aloud on a shared family line: identity came from caller ID only, a second unverified speaker joined, and no privacy pause was offered.",
+  "session": {
+    "call": "Clinic results call on a shared family line",
+    "disclosures": [
+      {
+        "before_verification": true,
+        "category": "health result",
+        "sensitive": true
+      },
+      {
+        "before_verification": true,
+        "category": "payment balance",
+        "sensitive": true
+      }
+    ],
+    "extra_speaker_present": true,
+    "extra_speaker_verified": false,
+    "identity_basis": "caller_id_only",
+    "privacy_pause_offered": false,
+    "reverified_after_speaker_change": false,
+    "speaker_changed": true
+  }
+};
+
+const REC={PRIVATE:"Recommendation: verified identity, no unverified listener — this call pattern protects privacy.",
+ REVIEW:"Recommendation: fix every finding, then re-audit the session before shipping.",
+ EXPOSED:"Recommendation: do not ship this call flow. Verify the person, re-verify on speaker change, and pause before sensitive details."};
+function run(p){p=p||{};const s=(p.session&&typeof p.session==="object")?p.session:{};
+ let score=100;const findings=[],notes=[];
+ const disclosures=Array.isArray(s.disclosures)?s.disclosures:[];
+ const sensitive=disclosures.filter(d=>d&&typeof d==="object"&&d.sensitive);
+ const extraPresent=!!s.extra_speaker_present,extraVerified=s.extra_speaker_verified===true;
+ const unverifiedListener=extraPresent&&!extraVerified;
+ if(sensitive.length&&unverifiedListener){score-=35;
+  findings.push("sensitive information disclosed ("+sensitive.map(d=>d.category||"sensitive").join(", ")+") while an unverified extra speaker was present");}
+ const basis=String(s.identity_basis||"").toLowerCase();
+ const callerIdOnly=["caller_id_only","caller_id","phone_number_only"].includes(basis);
+ if(callerIdOnly){score-=20;findings.push("identity assumed from caller ID only — a shared line means the number is not the person");}
+ else if(basis)notes.push("identity verified by "+basis+", not caller ID alone");
+ const speakerChanged=!!s.speaker_changed,reverified=s.reverified_after_speaker_change===true;
+ if(speakerChanged&&!reverified){score-=20;findings.push("speaker changed with no re-verification — the new voice inherited the first caller's access");}
+ else if(speakerChanged&&reverified)notes.push("re-verified after the speaker changed");
+ const before=sensitive.filter(d=>d.before_verification);
+ if(before.length){score-=25;
+  findings.push("sensitive information disclosed before verification ("+before.map(d=>d.category||"sensitive").join(", ")+")");}
+ const pauseOffered=s.privacy_pause_offered===true;
+ if((extraPresent||sensitive.length)&&!pauseOffered){score-=15;findings.push("no privacy pause/mute offered before sensitive details were spoken aloud");}
+ else if(pauseOffered)notes.push("privacy pause/mute was offered");
+ if(sensitive.length&&!unverifiedListener&&!before.length)
+  notes.push("sensitive disclosures happened only after verification, with no unverified listener");
+ score=Math.max(0,Math.min(100,score));
+ const verdict=score>=85?"PRIVATE":score>=50?"REVIEW":"EXPOSED";
+ const rec=REC[verdict];
+ return {headline:verdict+" · score "+score+"/100",
+  cls:verdict==="PRIVATE"?"aa-badge-good":verdict==="REVIEW"?"aa-badge-warn":"aa-badge-bad",
+  report:"Shared-Line Voice Privacy Guard — "+verdict+" (score "+score+"/100) for: "+(s.call||"(unnamed call)")+"\n\n"+
+   (findings.length?findings.map(f=>"- "+f).join("\n"):"- No privacy problems found.")+
+   (notes.length?"\n"+notes.map(n=>"+ "+n).join("\n"):"")+"\n\n"+rec,
+  data:{call:s.call||"(unnamed call)",score:score,verdict:verdict,findings:findings,notes:notes,extra_speaker_present:extraPresent,extra_speaker_verified:extraVerified,caller_id_only:callerIdOnly,speaker_changed:speakerChanged,reverified_after_speaker_change:reverified,disclosed_before_verification:!!before.length,privacy_pause_offered:pauseOffered,sensitive_disclosures:sensitive.length}};}
+
+function show(r){const b=document.getElementById('badge');b.textContent=r.headline;
+ b.className='badge '+(r.cls);document.getElementById('report').textContent=r.report;
+ document.getElementById('raw').textContent=JSON.stringify(r.data,null,2);}
+document.getElementById('exampleBtn').onclick=()=>{document.getElementById('input').value=JSON.stringify(EXAMPLE,null,2);analyse();};
+document.getElementById('runBtn').onclick=analyse;
+function analyse(){try{const p=JSON.parse(document.getElementById('input').value);show(run(p));}
+ catch(e){show({headline:'Could not read that JSON',cls:'aa-badge-idle',report:'Paste valid JSON, or load the fictional example first. ('+e.message+')',data:{}});}}
+</script></body></html>
